@@ -110,6 +110,7 @@ exclude_dirs = ["tests", ".venv"]
 [tool.vulture]
 paths = ["src"]
 min_confidence = 80
+ignore_names = ["sentences", "kwargs"]  # assinatura do Protocol TextEncoder
 
 [tool.interrogate]
 fail-under = 80
