@@ -1,0 +1,27 @@
+# Dados (ancorado na raiz para não ignorar src/data/)
+/data/bronze/*
+/data/silver/*
+/data/gold/*
+!/data/**/.gitkeep
+
+# Execução
+/logs/
+/mlruns/
+/site/
+req-audit.txt
+
+# Ambiente e segredos
+.env
+kaggle.json
+.venv/
+
+# Caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
