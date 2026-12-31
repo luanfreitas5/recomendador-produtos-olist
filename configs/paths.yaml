@@ -1,0 +1,6 @@
+paths:
+  bronze: data/bronze
+  silver: data/silver
+  gold: data/gold
+  reports: reports
+  docs: docs

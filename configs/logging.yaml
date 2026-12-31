@@ -1,0 +1,28 @@
+version: 1
+disable_existing_loggers: false
+
+formatters:
+  console:
+    format: "%(name)s | %(message)s"
+  file:
+    format: "%(asctime)s \t %(levelname)s \t %(name)s \t %(message)s"
+
+handlers:
+  console:
+    "()": config.log_setup.create_console_handler
+    formatter: console
+  file:
+    "()": config.log_setup.create_daily_file_handler
+    filename: logs/log.log
+    backup_count: 30
+    formatter: file
+
+loggers:
+  matplotlib: {level: WARNING}
+  lightgbm: {level: WARNING}
+  httpx: {level: WARNING}
+  sentence_transformers: {level: WARNING}
+
+root:
+  level: INFO
+  handlers: [console, file]

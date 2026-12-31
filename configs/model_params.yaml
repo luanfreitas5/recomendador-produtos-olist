@@ -1,0 +1,25 @@
+# Grade testada na validação (critério: NDCG@primary_k no nível de produto).
+models:
+  random: {}
+  popularity: {}
+  popularity_recent:
+    window_days: [7, 30, 90]
+  top_category:
+    window_days: [30, 90]
+  item_knn:
+    n_neighbors: [20, 50]
+    shrinkage: [0.0, 10.0]
+  embedding:
+    n_retrieve: [100, 300]
+  hybrid:
+    num_leaves: [15, 31]
+    n_estimators: [100, 300]
+
+# Parâmetros fixos do ranqueador híbrido.
+ranker:
+  label_window_days: 90
+  max_train_queries: 20000
+  candidates_per_source: 50
+  window_days: 30
+  learning_rate: 0.05
+  min_child_samples: 20

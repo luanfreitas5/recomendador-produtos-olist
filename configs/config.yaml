@@ -1,0 +1,31 @@
+version: "0.1.0"
+seed: 42
+
+download:
+  dataset: olistbr/brazilian-ecommerce
+  license_id: CC-BY-NC-SA-4.0
+  terms_url: https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
+
+# Cortes globais por data do pedido: treino < val_cutoff <= validação < test_cutoff <= teste < test_end.
+split:
+  val_cutoff: "2018-03-01"
+  test_cutoff: "2018-06-01"
+  test_end: "2018-09-01"   # a cauda de set/out de 2018 tem pouquíssimos pedidos
+
+evaluation:
+  k_values: [5, 10, 20]
+  primary_k: 10
+  batch_size: 256
+  n_bootstrap: 1000
+  confidence_level: 0.95
+  exclude_seen: false      # recompra do mesmo produto é válida no e-commerce
+  cold_item_fraction: 0.2  # fração de itens ocultados na simulação de produto novo
+
+embeddings:
+  model_name: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+  batch_size: 64
+
+experiment:
+  enabled: true
+  name: recomendador-olist
+  tracking_uri: sqlite:///mlruns/mlflow.db
