@@ -1,0 +1,18 @@
+site_name: Recomendador Olist
+theme:
+  name: material
+  language: pt-BR
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+nav:
+  - Início: index.md
+  - Tarefa e protocolo: tarefa.md
+  - Diagnóstico: diagnostico.md
+  - Relatório: relatorio.md
+  - API: api.md
