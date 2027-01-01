@@ -24,6 +24,9 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
           python-version: ${{ matrix.python-version }}
+      - name: Instalar OpenMP (exigido pelo LightGBM no macOS)
+        if: runner.os == 'macOS'
+        run: brew install libomp
       - run: uv sync --frozen
       - run: uv run pytest --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=80
       - uses: actions/upload-artifact@v4
