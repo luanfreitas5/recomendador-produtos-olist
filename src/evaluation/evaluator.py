@@ -7,6 +7,7 @@ import numpy as np
 
 from config.settings import EvaluationConfig
 from data.splitter import EvalCase
+from features.history import TrainData
 from metrics.beyond_accuracy import (
     calculate_coverage,
     calculate_diversity,
@@ -93,6 +94,68 @@ def _recommend_batches(
     return np.vstack(top_items), np.vstack(top_categories)
 
 
+def _compute_user_metrics(
+    top_items: np.ndarray,
+    top_categories: np.ndarray,
+    cases: Sequence[EvalCase],
+    k_values: Sequence[int],
+) -> dict[str, np.ndarray]:
+    """Métricas de ranking por usuário, em nível de produto e de categoria."""
+    levels = {
+        "product": (
+            top_items,
+            [c.relevant_items for c in cases],
+            [c.n_relevant_items for c in cases],
+        ),
+        "category": (
+            top_categories,
+            [c.relevant_categories for c in cases],
+            [c.n_relevant_categories for c in cases],
+        ),
+    }
+    per_user: dict[str, np.ndarray] = {}
+    for k in k_values:
+        for level, (top, relevant, totals) in levels.items():
+            metrics = calculate_ranking_metrics(top, relevant, totals, k)
+            per_user |= {f"{level}_{name}_at_{k}": values for name, values in metrics.items()}
+    return per_user
+
+
+def _summarize_segments(
+    per_user: dict[str, np.ndarray],
+    warm: np.ndarray,
+    config: EvaluationConfig,
+    seed: int,
+) -> dict[str, dict[str, float]]:
+    """Média e intervalo bootstrap de cada métrica, geral e por tipo de cliente."""
+    summary: dict[str, dict[str, float]] = {}
+    for segment, mask in {"all": np.ones_like(warm), "warm": warm, "cold": ~warm}.items():
+        if not mask.any():
+            continue
+        for name, values in per_user.items():
+            mean, low, high = calculate_interval(
+                values[mask], config.n_bootstrap, config.confidence_level, seed
+            )
+            summary[f"{segment}/{name}"] = {
+                "mean": mean,
+                "low": low,
+                "high": high,
+                "n": int(mask.sum()),
+            }
+    return summary
+
+
+def _compute_beyond_accuracy(top: np.ndarray, data: TrainData) -> dict[str, float]:
+    """Cobertura, diversidade, novidade e viés de popularidade das listas."""
+    counts = data.count_items()
+    return {
+        "coverage": calculate_coverage(top, data.n_items),
+        "diversity": calculate_diversity(top, data.item_category),
+        "novelty": calculate_novelty(top, counts),
+        **calculate_popularity_bias(top, counts),
+    }
+
+
 def evaluate_model(
     model: Recommender,
     cases: Sequence[EvalCase],
@@ -128,49 +191,12 @@ def evaluate_model(
     """
     if not cases:
         raise ValueError("Janela de avaliação sem pedidos")
-    data = model.data
     top_items, top_categories = _recommend_batches(model, cases, config)
-
-    per_user: dict[str, np.ndarray] = {}
-    for k in config.k_values:
-        levels = {
-            "product": (
-                top_items,
-                [c.relevant_items for c in cases],
-                [c.n_relevant_items for c in cases],
-            ),
-            "category": (
-                top_categories,
-                [c.relevant_categories for c in cases],
-                [c.n_relevant_categories for c in cases],
-            ),
-        }
-        for level, (top, relevant, totals) in levels.items():
-            metrics = calculate_ranking_metrics(top, relevant, totals, k)
-            per_user |= {f"{level}_{name}_at_{k}": values for name, values in metrics.items()}
-
+    per_user = _compute_user_metrics(top_items, top_categories, cases, config.k_values)
     warm = np.array([case.is_warm for case in cases])
-    summary: dict[str, dict[str, float]] = {}
-    for segment, mask in {"all": np.ones_like(warm), "warm": warm, "cold": ~warm}.items():
-        if not mask.any():
-            continue
-        for name, values in per_user.items():
-            mean, low, high = calculate_interval(
-                values[mask], config.n_bootstrap, config.confidence_level, seed
-            )
-            summary[f"{segment}/{name}"] = {
-                "mean": mean,
-                "low": low,
-                "high": high,
-                "n": int(mask.sum()),
-            }
-
-    top = top_items[:, : config.primary_k]
-    counts = data.count_items()
-    beyond = {
-        "coverage": calculate_coverage(top, data.n_items),
-        "diversity": calculate_diversity(top, data.item_category),
-        "novelty": calculate_novelty(top, counts),
-        **calculate_popularity_bias(top, counts),
-    }
-    return EvaluationResult(per_user, summary, beyond, top_items)
+    return EvaluationResult(
+        per_user,
+        _summarize_segments(per_user, warm, config, seed),
+        _compute_beyond_accuracy(top_items[:, : config.primary_k], model.data),
+        top_items,
+    )

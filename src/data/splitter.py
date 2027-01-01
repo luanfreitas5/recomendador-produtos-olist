@@ -37,6 +37,32 @@ class EvalCase:
     is_warm: bool
 
 
+def _find_next_orders(interactions: pl.DataFrame, cutoff: datetime, end: datetime) -> pl.DataFrame:
+    """Primeiro pedido de cada cliente em ``[cutoff, end)``, em ordem cronológica."""
+    window = interactions.filter(
+        (pl.col("timestamp") >= cutoff) & (pl.col("timestamp") < end)
+    ).sort("timestamp", "order_id")
+    first_orders = window.group_by("customer_id", maintain_order=True).agg(
+        pl.col("order_id").first()
+    )
+    return (
+        window.join(first_orders, ["customer_id", "order_id"], how="semi")
+        .group_by("customer_id", maintain_order=True)
+        .agg(pl.col("state").first(), pl.col("product_id"), pl.col("category"))
+    )
+
+
+def _index_items(
+    customer_id: str, products: list[str], data: TrainData, exclude_seen: bool
+) -> list[int | None]:
+    """Índices dos itens do pedido; ``None`` marca produto fora do catálogo de treino."""
+    items = [data.item_index.get(product_id) for product_id in products]
+    if not exclude_seen:
+        return items
+    seen = set(data.histories.get(customer_id, []))
+    return [item for item in items if item is None or item not in seen]
+
+
 def build_eval_cases(
     interactions: pl.DataFrame,
     data: TrainData,
@@ -65,25 +91,12 @@ def build_eval_cases(
     --------
     >>> cases = build_eval_cases(interactions, data, end)  # doctest: +SKIP
     """
-    window = interactions.filter(
-        (pl.col("timestamp") >= data.cutoff) & (pl.col("timestamp") < end)
-    ).sort("timestamp", "order_id")
-    first_orders = window.group_by("customer_id", maintain_order=True).agg(
-        pl.col("order_id").first()
-    )
-    next_orders = (
-        window.join(first_orders, ["customer_id", "order_id"], how="semi")
-        .group_by("customer_id", maintain_order=True)
-        .agg(pl.col("state").first(), pl.col("product_id"), pl.col("category"))
-    )
+    next_orders = _find_next_orders(interactions, data.cutoff, end)
     category_index = {name: code for code, name in enumerate(data.category_names)}
 
     cases = []
     for customer_id, state, products, categories in next_orders.iter_rows():
-        seen = set(data.histories.get(customer_id, []))
-        items = [data.item_index.get(product_id) for product_id in products]
-        if exclude_seen:
-            items = [item for item in items if item is None or item not in seen]
+        items = _index_items(customer_id, products, data, exclude_seen)
         if not items:
             continue
         cases.append(
