@@ -103,6 +103,8 @@ show_missing = true
 exclude_also = ["if __name__ == .__main__.:"]
 
 [tool.pip-audit-ignore]
+"CVE-2026-92786" = { reason = "lightgbm: sem correção; exige modelo de arquivo malicioso e SHAP, e o projeto só prediz com modelo treinado em memória", review_by = 2027-03-01 }
+"CVE-2026-137940" = { reason = "pillow: sem correção; afeta ImageMath com imagem não confiável, e o projeto só salva figuras via matplotlib", review_by = 2027-03-01 }
 
 [tool.bandit]
 exclude_dirs = ["tests", ".venv"]
