@@ -100,6 +100,10 @@ Sem `make`: `uv run python src/main.py all`. No PowerShell, grave a baseline com
 A primeira execução baixa o modelo de embeddings do Hugging Face. MLflow:
 `uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db`.
 
+No macOS, instale o OpenMP (`brew install libomp`) e exporte `OMP_NUM_THREADS=1`: o `torch` e o
+LightGBM carregam runtimes OpenMP distintos e, sem esse limite, o processo pode falhar com
+*segmentation fault*.
+
 ## 🧱 Estrutura
 
 ```
